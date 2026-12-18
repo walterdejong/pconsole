@@ -32,7 +32,11 @@ this README.
 To reconfigure, do a `make mrproper` and `./configure` before typing
 `make` again.
 
-If you decide to make pconsole setuid root (as suggested), mind to
+On Solaris, you can grant the pconsole binary the basic privileges and
+`sys_admin` through a rights profile. Run it from a profile shell or with
+`pfexec`. pconsole enables `sys_admin` only while sending input to a terminal.
+
+If you decide to make pconsole setuid root, mind to
 restrict access via a special group (such as 'admin' or 'operator') or
 put it in a directory which the normal user doesn't have access to.
 pconsole is a very powerful tool that should not fall into the wrong
@@ -146,8 +150,8 @@ and let the others iconized, and you can work nice and easy.
 IF IT DOESN'T WORK
 ------------------
 
-- pconsole needs root privs. So, are you root?
-  Or, is the pconsole binary setuid root?
+- On Solaris, does pconsole have the `sys_admin` privilege?
+  On other systems, are you root or is the pconsole binary setuid root?
 - The pconsole.sh script uses 'ps' to find out on which tty the terminal
   processes are. You may need to edit this script and change the line
   containing 'ps'. If you don't know how to write shell scripts, ask a

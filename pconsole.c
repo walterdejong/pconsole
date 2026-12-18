@@ -35,6 +35,13 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 
+#if defined(HAVE_PRIV_H) && defined(HAVE_GETPPRIV) && defined(HAVE_SETPPRIV)
+#include <priv.h>
+#ifdef PRIV_SYS_ADMIN
+#define HAVE_SOLARIS_PRIVS 1
+#endif
+#endif
+
 #ifdef HAVE_SYS_IOCTL_H
 #include <sys/ioctl.h>
 #endif
@@ -91,6 +98,49 @@ char buf[256], *p;
 	terminal_mode(TERMINAL_RAW);
 }
 
+#ifdef HAVE_SOLARIS_PRIVS
+/* Solaris: retain sys_admin only for cross-session TIOCSTI. */
+static priv_set_t *idle_privs, *input_privs;
+
+static int init_privileges(void) {
+	idle_privs = priv_allocset();
+	input_privs = priv_allocset();
+	if (idle_privs == NULL || input_privs == NULL) {
+		perror("priv_allocset");
+		return -1;
+	}
+	if (getppriv(PRIV_PERMITTED, input_privs) == -1) {
+		perror("getppriv");
+		return -1;
+	}
+	if (!priv_ismember(input_privs, PRIV_SYS_ADMIN)) {
+		fprintf(stderr, "pconsole requires the sys_admin privilege\n");
+		return -1;
+	}
+
+	/* Keep only permitted basic privileges active and inheritable. */
+	priv_basicset(idle_privs);
+	priv_intersect(input_privs, idle_privs);
+	priv_copyset(idle_privs, input_privs);
+	if (priv_addset(input_privs, PRIV_SYS_ADMIN) == -1 ||
+	    setppriv(PRIV_SET, PRIV_EFFECTIVE, idle_privs) == -1 ||
+	    setppriv(PRIV_SET, PRIV_INHERITABLE, idle_privs) == -1 ||
+	    setppriv(PRIV_SET, PRIV_PERMITTED, input_privs) == -1) {
+		perror("initializing privileges");
+		return -1;
+	}
+	return 0;
+}
+#endif
+
+static int set_input_privilege(int enable) {
+#ifdef HAVE_SOLARIS_PRIVS
+	return setppriv(PRIV_SET, PRIV_EFFECTIVE, enable ? input_privs : idle_privs);
+#else
+	return seteuid(enable ? 0 : getuid());
+#endif
+}
+
 static void privilege_error(const char *what) {
 	perror(what);
 	terminal_mode(TERMINAL_COOKED);
@@ -111,15 +161,15 @@ sigset_t blocked, previous;
 	if (sigfillset(&blocked) == -1 ||
 	    sigprocmask(SIG_BLOCK, &blocked, &previous) == -1)
 		privilege_error("blocking signals");
-	if (seteuid(0) == -1)
-		privilege_error("failed to regain root privs");
+	if (set_input_privilege(1) == -1)
+		privilege_error("enabling terminal input privilege");
 
 	/* simulate terminal input */
 	err = ioctl(c->fd, TIOCSTI, &kar);
 	saved_errno = errno;
 
 	/* Avoid running cleanup with elevated privileges if the drop fails. */
-	if (seteuid(getuid()) == -1)
+	if (set_input_privilege(0) == -1)
 		_exit(EXIT_FAILURE);
 	if (sigprocmask(SIG_SETMASK, &previous, NULL) == -1)
 		privilege_error("restoring signals");
@@ -226,10 +276,15 @@ RETSIGTYPE sig_exit(int sig) {
 }
 
 int main(int argc, char **argv) {
+#ifdef HAVE_SOLARIS_PRIVS
+	if (init_privileges() == -1)
+		return EXIT_FAILURE;
+#else
 	if (geteuid()) {
 		fprintf(stderr, "You must be root to run this program or this program should be setuid root.\n");
 		return -1;
 	}
+#endif
 	if (seteuid(getuid())) {				/* drop root privs */
 		fprintf(stderr, "failed to drop root privileges\n");
 		exit(-1);
