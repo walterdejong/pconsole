@@ -91,8 +91,15 @@ char buf[256], *p;
 	terminal_mode(TERMINAL_RAW);
 }
 
+static void privilege_error(const char *what) {
+	perror(what);
+	terminal_mode(TERMINAL_COOKED);
+	exit(EXIT_FAILURE);
+}
+
 int put_conn(Conn *c, char kar) {
 int err, saved_errno;
+sigset_t blocked, previous;
 
 	errno = 0;
 	if (c == NULL) {
@@ -100,23 +107,22 @@ int err, saved_errno;
 		return -1;
 	}
 
-	/* regain root privs */
-	if (seteuid(0)) {
-		fprintf(stderr, "failed to regain root privs: %s\n", strerror(errno));
-		cmd_exit(NULL);
-		/* unreached */
-	}
+	/* Signal handlers must not run with elevated privileges. */
+	if (sigfillset(&blocked) == -1 ||
+	    sigprocmask(SIG_BLOCK, &blocked, &previous) == -1)
+		privilege_error("blocking signals");
+	if (seteuid(0) == -1)
+		privilege_error("failed to regain root privs");
 
 	/* simulate terminal input */
 	err = ioctl(c->fd, TIOCSTI, &kar);
 	saved_errno = errno;
 
-	/* drop root privs again */
-	if (seteuid(getuid())) {
-		fprintf(stderr, "failed to drop root privs: %s\n", strerror(errno));
-		cmd_exit(NULL);
-		/* unreached */
-	}
+	/* Avoid running cleanup with elevated privileges if the drop fails. */
+	if (seteuid(getuid()) == -1)
+		_exit(EXIT_FAILURE);
+	if (sigprocmask(SIG_SETMASK, &previous, NULL) == -1)
+		privilege_error("restoring signals");
 
 	if (err == -1) {
 		fprintf(stderr, "\nioctl() : %s\n", strerror(saved_errno));
