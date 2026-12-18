@@ -12,8 +12,14 @@
 /* Define if you have the ANSI C header files.  */
 #undef STDC_HEADERS
 
+/* Define if you have the getppriv function.  */
+#undef HAVE_GETPPRIV
+
 /* Define if you have the memset function.  */
 #undef HAVE_MEMSET
+
+/* Define if you have the setppriv function.  */
+#undef HAVE_SETPPRIV
 
 /* Define if you have the strchr function.  */
 #undef HAVE_STRCHR
@@ -26,6 +32,9 @@
 
 /* Define if you have the <fcntl.h> header file.  */
 #undef HAVE_FCNTL_H
+
+/* Define if you have the <priv.h> header file.  */
+#undef HAVE_PRIV_H
 
 /* Define if you have the <sys/ioctl.h> header file.  */
 #undef HAVE_SYS_IOCTL_H

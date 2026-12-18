@@ -12,7 +12,7 @@ AC_PROG_INSTALL
 
 dnl Checks for header files
 AC_HEADER_STDC
-AC_CHECK_HEADERS(fcntl.h sys/ioctl.h unistd.h)
+AC_CHECK_HEADERS(fcntl.h priv.h sys/ioctl.h unistd.h)
 
 dnl Checks for typedefs, structures, and compiler characteristics
 AC_C_CONST
@@ -21,7 +21,7 @@ AC_STRUCT_ST_RDEV
 dnl Checks for library functions.
 AC_PROG_GCC_TRADITIONAL
 AC_TYPE_SIGNAL
-AC_CHECK_FUNCS(strchr strdup strerror memset)
+AC_CHECK_FUNCS(strchr strdup strerror memset getppriv setppriv)
 
 dnl special compiler options for gcc
 if test "$GCC" = "yes" ;
