@@ -306,6 +306,7 @@ Conn *c;
 		printf("Ok\n");
 		/* tell target we're attached */
 		if (write_Conn(c, buf, len) == -1) {
+			remove_Conn(c);
 			destroy_Conn(c);
 			continue;
 		}
